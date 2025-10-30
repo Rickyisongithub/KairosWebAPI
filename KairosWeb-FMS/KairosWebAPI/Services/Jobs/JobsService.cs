@@ -1133,6 +1133,53 @@ namespace KairosWebAPI.Services.Jobs
 
             return ServiceResponse<dynamic>.ReturnResultWith200(new {message = "Success", data = journey});
         }
+        public async Task<ServiceResponse<List<TruckStatsDto>>> GetTruckStats(DateTime startDate, DateTime endDate)
+        {
+            // Get all trucks from the database in one call
+            var trucks = await _context.Trucks.AsNoTracking().ToListAsync();
+
+            // Get all relevant, completed journeys for ALL trucks in a single database call
+            var relevantJourneys = await _context.Journeys
+                .Where(j => j.Status == "COMPLETED" && j.StartDate.Value.Date >= startDate.Date && j.EndDate.Value.Date <= endDate.Date)
+                .ToListAsync();
+
+            // Create a list to hold the final statistics
+            var statsList = new List<TruckStatsDto>();
+
+            // Now, process the data in memory without calling the database in a loop
+            foreach (var truck in trucks)
+            {
+                var truckStats = new TruckStatsDto
+                {
+                    PartNum = truck.Part_PartNum,
+                    Description = truck.Part_PartDescription,
+                    TotalRevenue = 0,
+                    TotalDistance = 0
+                };
+
+                // Filter the journeys for the current truck from the list we already fetched
+                var journeysForThisTruck = relevantJourneys.Where(j => j.VehicleNum == truck.Part_PartNum);
+
+                foreach (var journey in journeysForThisTruck)
+                {
+                    // The external API call to get revenue still happens here for each journey
+                    var orderResponse = await _orderService.GetOrderByNumber(journey.Company ?? "10GAL", journey.OrderNum.GetValueOrDefault());
+                    if (orderResponse.Success && orderResponse.Data != null)
+                    {
+                        truckStats.TotalRevenue += orderResponse.Data.OrderAmt.GetValueOrDefault();
+                    }
+
+                    // The distance calculation is fast and happens in memory
+                    if (!string.IsNullOrEmpty(journey.StartLocation) && !string.IsNullOrEmpty(journey.EndLocation))
+                    {
+                        truckStats.TotalDistance += HelperMethods.GetDistanceBetweenPoints(journey.StartLocation, journey.EndLocation);
+                    }
+                }
+                statsList.Add(truckStats);
+            }
+
+            return ServiceResponse<List<TruckStatsDto>>.ReturnResultWith200(statsList);
+        }
 
         #endregion
 

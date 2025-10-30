@@ -34,6 +34,7 @@ namespace KairosWebAPI.Services.Jobs
         Task<ServiceResponse<LocationResponse>> GetGoogleLocationDetails(string address);
         Task<ServiceResponse<dynamic>> GetJourneyDetail(long jobNumber);
         Task<ServiceResponse<dynamic>> UpdateExt(Journey journey);
+        Task<ServiceResponse<List<TruckStatsDto>>> GetTruckStats(DateTime startDate, DateTime endDate);
 
     }
 }

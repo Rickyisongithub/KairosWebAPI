@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using KairosWebAPI.Models.Dto;
 using KairosWebAPI.Services.KairosService;
 using KairosWebAPI.Services.TokenService;
+using KairosWebAPI.Services.EpicorAuthService;
 
 namespace KairosWebAPI.Controllers
 {
@@ -12,12 +13,15 @@ namespace KairosWebAPI.Controllers
     {
         private readonly ITokenService _tokenService;
         private readonly IKairosService _kairosService;
+        private readonly IEpicorAuthService _epicorAuthService;
 
-        public AccountController(ITokenService tokenService,IKairosService kairosService)
+        public AccountController(ITokenService tokenService, IKairosService kairosService, IEpicorAuthService epicorAuthService)
         {
             this._tokenService = tokenService;
             this._kairosService = kairosService;
+            this._epicorAuthService = epicorAuthService;
         }
+
         [HttpPost, Route("login")]
         public async Task<IActionResult> Login(LoginDto loginDto)
         {
@@ -25,8 +29,13 @@ namespace KairosWebAPI.Controllers
             {
                 if (string.IsNullOrEmpty(loginDto.UserId) || string.IsNullOrEmpty(loginDto.Password))
                     return BadRequest("Username and/or Password not specified");
-                if (await _kairosService.ValidateUser(loginDto))
+
+                // STEP 1: Try original Kairos validation first
+                var isValidKairosUser = await _kairosService.ValidateUser(loginDto);
+
+                if (isValidKairosUser)
                 {
+                    // Success with original method
                     var token = await _tokenService.GenerateToken(new AppUser()
                     {
                         UserId = loginDto.UserId,
@@ -34,14 +43,28 @@ namespace KairosWebAPI.Controllers
                     });
                     return Ok(ServiceResponse<string>.ReturnResultWith200(token));
                 }
-            }
-            catch
-            {
-                return BadRequest("An error occurred in generating the token");
-            }
-            return Unauthorized();
-        }
 
+                // STEP 2: If Kairos validation failed, try Epicor authentication
+                var epicorResponse = await _epicorAuthService.AuthenticateUser(loginDto.UserId, loginDto.Password);
+
+                if (epicorResponse != null && epicorResponse.isAuthenticated)
+                {
+                    // Success with Epicor method
+                    var token = await _tokenService.GenerateToken(new AppUser()
+                    {
+                        UserId = loginDto.UserId,
+                        Password = loginDto.Password
+                    });
+                    return Ok(ServiceResponse<string>.ReturnResultWith200(token));
+                }
+
+                // Both methods failed
+                return Unauthorized(new { message = "Invalid credentials" });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest($"An error occurred: {ex.Message}");
+            }
+        }
     }
 }
-

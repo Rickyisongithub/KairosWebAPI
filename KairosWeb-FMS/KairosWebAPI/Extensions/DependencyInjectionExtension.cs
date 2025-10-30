@@ -15,6 +15,7 @@ using KairosWebAPI.Services.TimeEntryService;
 using KairosWebAPI.Services.TokenService;
 using KairosWebAPI.Services.Vendor;
 using KairosWebAPI.Services.DriverLeaveBalanceService;
+using KairosWebAPI.Services.EpicorAuthService;
 
 namespace KairosWebAPI.Extensions
 {
@@ -25,6 +26,7 @@ namespace KairosWebAPI.Extensions
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<KAuthorizationFilter>();
             services.AddScoped<IKairosService, KairosService>();
+            services.AddScoped<IEpicorAuthService, EpicorAuthService>();
             services.AddScoped<IVendorService, VendorService>();
             services.AddScoped<IOrderService, OrderService>();
             services.AddScoped<ICustomerService, CustomerService>();
@@ -39,7 +41,7 @@ namespace KairosWebAPI.Extensions
 
         }
 
-        public static void ConfigureServices(this IServiceCollection services,IConfiguration configuration)
+        public static void ConfigureServices(this IServiceCollection services, IConfiguration configuration)
         {
             services.AddDbContextPool<AppDbContext>(options =>
             {

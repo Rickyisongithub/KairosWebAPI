@@ -213,6 +213,12 @@ namespace KairosWebAPI.Controllers
             await _hubContext.Clients.All.SendAsync("JourneyMethodReceiveOne");
             return Ok(result);
         }
+
+        [HttpGet("truck-stats")]
+        public async Task<IActionResult> GetTruckStats([FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
+        {
+            return Ok(await _jobsService.GetTruckStats(startDate, endDate));
+        }
     }
 }
 
